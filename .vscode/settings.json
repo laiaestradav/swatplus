@@ -22,7 +22,7 @@
   // ── fortls (Fortran Language Server) ────────────────────────────────
   // Path to the fortls binary installed via pip in the Dockerfile.
   // Provides hover docs, go-to-definition, and find references.
-  "fortran.fortls.path": "/usr/local/bin/fortls",
+  "fortran.fortls.path": "fortls",
 
   // ── Linter ──────────────────────────────────────────────────────────
   // Use gfortran for linting (error squiggles while editing).

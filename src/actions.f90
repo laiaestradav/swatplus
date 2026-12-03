@@ -143,20 +143,23 @@
               if (pcom(j)%dtbl(idtbl)%num_actions(iac) <= Int(d_tbl%act(iac)%const2)) then
                 irrop = d_tbl%act_typ(iac)      ! irrigation application type in irr.ops
                 irrig(j)%demand = d_tbl%act(iac)%const * hru(j)%area_ha * 10.       ! m3 = mm * ha * 10.
+                irrig(j)%eff = irrop_db(irrop)%eff
+                irrig(j)frac_surq = irrop_db(irrop)%surq
             
                 !! if unlimited source, set irrigation applied directly to hru
                 if (d_tbl%act(iac)%file_pointer == "unlim") then
                   irrig(j)%applied = irrop_db(irrop)%amt_mm * irrop_db(irrop)%eff * (1. - irrop_db(irrop)%surq)
                   irrig(j)%runoff = irrop_db(irrop)%amt_mm * irrop_db(irrop)%eff * irrop_db(irrop)%surq
-				  pcom(j)%days_irr = 1                                      ! reset days since last irrigation
+                  pcom(j)%days_irr = 1                                      ! reset days since last irrigation
+
+                  !set organics and constituents from irr.ops ! irrig(j)%water =  cs_irr(j) = 
+                  if (pco%mgtout == "y") then
+                    write (2612, *) j, time%yrc, time%mo, time%day_mo, d_tbl%act(iac)%name, "IRRIGATE", phubase(j),  &
+                        pcom(j)%plcur(ipl)%phuacc, soil(j)%sw,pl_mass(j)%tot(ipl)%m, pl_mass(j)%abg_rsd_tot%m, &
+                        sol_sumno3(j), sol_sumsolp(j), irrig(j)%applied
+                  end if
                 end if  
               
-                !set organics and constituents from irr.ops ! irrig(j)%water =  cs_irr(j) = 
-                if (pco%mgtout == "y") then
-                  write (2612, *) j, time%yrc, time%mo, time%day_mo, d_tbl%act(iac)%name, "IRRIGATE", phubase(j),  &
-                      pcom(j)%plcur(ipl)%phuacc, soil(j)%sw,pl_mass(j)%tot(ipl)%m, pl_mass(j)%abg_rsd_tot%m, &
-                      sol_sumno3(j), sol_sumsolp(j), irrig(j)%applied
-                end if
               else
                 !! set demand for irrigation from channel, reservoir or aquifer
                 if (pco%mgtout == "y") then

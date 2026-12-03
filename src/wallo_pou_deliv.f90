@@ -27,6 +27,7 @@
       real :: water_avail = 0.      !m3     |water still available for irrigating each hru
       real :: deliv = 0.            !m3     |total water delivered to irrigation use
       real :: rto = 0.              !ratio  |ratio of delivered vs amount in delivery object
+      real :: irr_mm                !mm     |irrigation applied
     
       !! iob is the POU number to deliver - irr delivers to all hrus with a demand
       iob = pou(ipou)%typ_num
@@ -43,8 +44,12 @@
                 id = pou(ipou)%irr%dtbl_num(ird)
                 d_tbl => dtbl_lum(id)
                 call conditions (j, id)
-                !! irrig(j)%demand, applied, runoff (from decision table) for each hru
+                !! irrig(j)%demand, eff, frac_surq (from decision table) for each hru
                 call actions (j, iob, id)
+                irr_mm = irrig(j)%demand / hru(j)%area_ha / 10.       ! mm = m3 / ha / 10.
+                irrig(j)%applied = irr_mm * irrig(j)%eff * (1. - irrig(j)%frac_surq)
+                irrig(j)%runoff = irr_mm * irrig(j)%eff * irrig(j)%frac_surq
+                pcom(j)%days_irr = 1 
                 pou(ipou)%demand = pou(ipou)%demand + irrig(j)%demand
             
               !! check if total irrigation demand (m3) is greater than the daily duty (m3)
