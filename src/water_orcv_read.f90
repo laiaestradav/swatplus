@@ -29,6 +29,7 @@
       inquire (file='outside_rcv.wal', exist=i_exist)
       if (.not. i_exist .or. 'outside_rcv.wal' == "null") then
         allocate (orcv(0:0))
+        allocate (orcv_om(0:0))
       else
       do 
         open (107,file='outside_rcv.wal')
@@ -40,6 +41,7 @@
         if (eof < 0) exit
         
         allocate (orcv(imax))
+        allocate (orcv_om(imax))
 
         do ircv = 1, imax
           read (107,*,iostat=eof) i, orcv(ircv)%name, orcv(ircv)%filename

@@ -39,11 +39,11 @@
       if (pldb(idp)%typ == "perennial") then
         !! assume leaf fraction of above ground biomass is a function of age (years to maturity)
         !! assume initial leaf mass fraction is 0.5 at seedling/emergence
-        leaf_frac_veg = pldb(ipl)%lmf_mat + (0.5 - pldb(ipl)%lmf_mat) * exp_w(-2.8 *                  &
-                                          (pcom(j)%plcur(ipl)%curyr_mat / pldb(ipl)%mat_yrs))
+        leaf_frac_veg = pldb(idp)%lmf_mat + (0.5 - pldb(idp)%lmf_mat) * exp_w(-2.8 *                  &
+                                          (pcom(j)%plcur(ipl)%curyr_mat / pldb(idp)%mat_yrs))
       else
-        !! annual crops assume linear decline from 0.5 at emergence to pldb(ipl)%lmf_mat at maturity
-        leaf_frac_veg = pldb(ipl)%lmf_mat + (0.5 - pldb(ipl)%lmf_mat) * (pcom(j)%plcur(ipl)%phuacc /  &
+        !! annual crops assume linear decline from 0.5 at emergence to pldb(idp)%lmf_mat at maturity
+        leaf_frac_veg = pldb(idp)%lmf_mat + (0.5 - pldb(idp)%lmf_mat) * (pcom(j)%plcur(ipl)%phuacc /  &
                                                                            pcom(j)%plcur(ipl)%phumat)
       end if
       leaf_mass_frac_veg = leaf_frac_veg * pcom(j)%plg(ipl)%lai / pcom(j)%plcur(ipl)%lai_pot

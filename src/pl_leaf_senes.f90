@@ -75,10 +75,18 @@
           pl_mass(j)%leaf(ipl)%p = 0.4 * pl_mass(j)%leaf(ipl)%p
 
           !! drop remaining fraction of leaf n and p to residue pool
-          leaf_drop%n = pl_mass(j)%leaf(ipl)%n * leaf_drop%m / pl_mass(j)%leaf(ipl)%m
-          leaf_drop%n = max (0., leaf_drop%n)
-          leaf_drop%p = pl_mass(j)%leaf(ipl)%p * leaf_drop%m / pl_mass(j)%leaf(ipl)%m
-          leaf_drop%p = max (0., leaf_drop%p)
+          !LEV: use code in 62.0.1 release again if m = 0 and error floating invalid
+          if (pl_mass(j)%leaf(ipl)%m /= 0) then
+            leaf_drop%n = pl_mass(j)%leaf(ipl)%n * leaf_drop%m / pl_mass(j)%leaf(ipl)%m
+            leaf_drop%n = max (0., leaf_drop%n)
+            leaf_drop%p = pl_mass(j)%leaf(ipl)%p * leaf_drop%m / pl_mass(j)%leaf(ipl)%m
+            leaf_drop%p = max (0., leaf_drop%p)
+          else
+            leaf_drop%n = 0.68 * leaf_drop%m * pcom(j)%plm(ipl)%n_fr
+            leaf_drop%n = max (0., leaf_drop%n)
+            leaf_drop%p = 0.68 * leaf_drop%m * pcom(j)%plm(ipl)%p_fr
+            leaf_drop%p = max (0., leaf_drop%p)
+          end if
         
         end if
       end if
