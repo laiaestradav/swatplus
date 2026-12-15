@@ -84,12 +84,6 @@
           end select
               
         end select   ! osrc(iosrc)%conc(lev)%org_min_typ
-            
-        !! allocate and deliver water at start of day
-        ipod = osrc(iosrc)%wallo_pod
-        if (ipod > 0) then
-          call wallo_control(ipod)
-        end if
       end do   ! iosrc = 1, db_mx%out_src
                     
       !! if the POU does not have any PODs (inflow is from a return) - just treat/use and return the water
@@ -143,7 +137,6 @@
             !! irrig(j)%demand (from decision table) for each hru
             !! reset demand or duty for transfer object
             pou(ipou)%demand = pou(ipou)%demand + irrig(j)%demand
-            irrig(j)%demand = 0.
           end do
         else
           !! if no dtbl, use the maximum rate every day
@@ -204,6 +197,14 @@
         end if
       
       end do    !POU loop
+      
+      do iosrc = 1, db_mx%out_src
+        !! allocate and deliver water at start of day !! moved here after setting duty so that deliv /= 0
+        ipod = osrc(iosrc)%wallo_pod
+        if (ipod > 0) then
+          call wallo_control(ipod)
+        end if
+      end do
           
       return
       end subroutine wallo_start_day
