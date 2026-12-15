@@ -27,6 +27,7 @@
       integer :: j = 0          !none       |object number for decision table conditioning - leave 0 for generic tables
       integer :: iob = 0        !none       |current object number for decision table conditioning
       integer :: lev            !none       |level for concentration - typically only release at 1 level on a day
+      integer :: ird = 0        !none       |HRU number in irr POU
 
       !! allocate water (wallo_control) for all non-natural objects
       
@@ -131,23 +132,24 @@
         pou(ipou)%pod(:)%fin = "n"
       
         !! need irrig(j) when irrigating for condition and setting POU demand in dtbl
-        !pou(ipou)%demand = 0.
-        !if (pou(ipou)%typ == "irr") then
-       !   do ihru = 1, pou(ipou)%irr%hru_num
-        !    j = pou(ipou)%irr%hru(ihru)
-         !   id = pou(ipou)%irr%dtbl_num(ihru)
-        !    d_tbl => dtbl_lum(id)
-        !    call conditions (j, id)
-        !    call actions (j, iob, id)
-        !    !! irrig(j)%demand, applied, runoff (from decision table) for each hru
-        !    !! reset demand or duty for transfer object - convert from mm to m3
-        !    pou(ipou)%demand = pou(ipou)%demand + irrig(j)%demand * hru(ihru)%area_ha * 10.
-         !   irrig(j)%demand = 0.
-       !   end do
-        !end if
+        pou(ipou)%demand = 0.
+        if (pou(ipou)%typ == "irr") then
+          do ird = 1, pou(ipou)%irr%hru_num
+            j = pou(ipou)%irr%hru(ird)
+            id = pou(ipou)%irr%dtbl_num(ird)
+            d_tbl => dtbl_lum(id)
+            call conditions (j, id)
+            call actions (j, iob, id)
+            !! irrig(j)%demand (from decision table) for each hru
+            !! reset demand or duty for transfer object
+            pou(ipou)%demand = pou(ipou)%demand + irrig(j)%demand
+            irrig(j)%demand = 0.
+          end do
+        else
+          !! if no dtbl, use the maximum rate every day
+          pou(ipou)%demand = pou(ipou)%rate_max * 86400. !convert to m3/s
+        end if
      
-        !! if no dtbl, use the maximum rate every day
-        pou(ipou)%demand = pou(ipou)%rate_max * 86400. !convert to m3/s
         !! if decision table, use to set demand
         if (pou(ipou)%dtbl_mx_num > 0) then
           dmd_m3 = 0.

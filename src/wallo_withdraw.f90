@@ -22,6 +22,9 @@
       real :: wtow_min = 0.         !m3         |minimum allowable storage in water tower for withdrawal
       real :: rto = 0.              !none       |ratio of water withdrawn to available water in the PODl
       real :: wdraw_max = 0.        !m3         |maximum water that can be withdrawn
+      real :: res_vol               !m3         |maximum reservoir volume that can be withdrawn
+      real :: cha_div               !m3         |maximum amount of flow that can be diverted
+      real :: avail                 !m3         |water available to withdraw from an aquifer
         
       !! POD (source) object number from POD object
       j = pod(ipod)%typ_num
@@ -53,6 +56,7 @@
         if (osrc_om(j)%flo > 0.) then
           outflo_om = osrc_om(j)
           outflo_om%flo = pou(ipou)%pod(pod_num)%frac * osrc_om(j)%flo * 86400.  !m3/s to m3/d
+          outflo_om%flo = Min(outflo_om%flo, wdraw_max)
           !! convert concentration to mass
           call hyd_convert_conc_to_mass (outflo_om)
           osrc(j)%wdraw = osrc(j)%wdraw + osrc_om(j)%flo
@@ -73,15 +77,18 @@
       case ("cha")
         !! can't compensate for channel flow
         if (wallo_comp == "n") then
-          cha_min = pou(ipou)%pod(pod_num)%const_min  !m3 = m3/s * 86400s/d
-          !! don't divert when flow is below the minimum - cha_min
-          if (ht2%flo > cha_min) then
+          cha_min = pou(ipou)%pod(pod_num)%const_min * 86400.  !m3 = m3/s * 86400s/d
+          !! amount that can be diverted without falling below low flow limit
+          cha_div = ht2%flo - cha_min
+          if (wdraw_max < cha_div) then
             rto = wdraw_max / ht2%flo
-            rto = Min(1., rto)
-            rto = Max(0., rto)
-            outflo_om = rto * ht2
-            ht2%flo = (1. - rto) * ht2%flo
+          else
+            rto = cha_div / ht2%flo
           end if
+          rto = Min(1., rto)
+          rto = Max(0., rto)
+          outflo_om = rto * ht2
+          ht2 = (1. - rto) * ht2
         end if
           
       !! canal source
@@ -99,29 +106,36 @@
       !! reservoir source
       case ("res")
         res_min = pou(ipou)%pod(pod_num)%const_min * res_ob(j)%pvol
+        res_vol = res(j)%flo - res_min
         !! check if withdrawal takes storage below the minimum
-        if (res(j)%flo > res_min) then
+        if (wdraw_max < res_vol) then
           rto = wdraw_max / res(j)%flo
-          rto = Min(1., rto)
-          rto = Max(0., rto)
-          outflo_om = rto * res(j)
-          res(j) = (1. - rto) * res(j)
+        else
+          rto = res_vol / res(j)%flo
         end if
+        rto = Min(1., rto)
+        rto = Max(0., rto)
+        outflo_om = rto * res(j)
+        res(j) = (1. - rto) * res(j)
          
       !! aquifer source
       case ("aqu") 
-        if (aqu_d(j)%dep_wt < pou(ipou)%pod(pod_num)%const_min) then
+        avail = (pou(ipou)%pod(pod_num)%const_min - aqu_d(j)%dep_wt) * aqu_dat(j)%spyld
+        avail = avail * 10000. * aqu_prm(j)%area_ha     !m3 = 10,000*ha*m 
+        if (wdraw_max < avail) then
           !! only have flow, no3, and minp(solp) for aquifer
-          rto =  (wdraw_max / (10. * aqu_prm(j)%area_ha)) / aqu_d(j)%stor     !mm = m3/(10.*ha)
-          rto = Min(1., rto)
-          rto = Max(0., rto)
-          aqu_d(j)%stor = (1. - rto) * aqu_d(j)%stor
-          aqu_d(j)%no3_st = (1. - rto) * aqu_d(j)%no3_st
-          aqu_d(j)%minp = (1. - rto) * aqu_d(j)%minp
-          outflo_om%flo = rto * aqu_d(j)%stor * 10. * aqu_prm(j)%area_ha
-          outflo_om%no3 = rto * aqu_d(j)%no3_st * aqu_prm(j)%area_ha
-          outflo_om%solp = rto * aqu_d(j)%minp * aqu_prm(j)%area_ha
+          rto = (wdraw_max / (10. * aqu_prm(j)%area_ha)) / aqu_d(j)%stor     !mm = m3/(10.*ha)
+        else
+          rto = (avail / (10. * aqu_prm(j)%area_ha)) / aqu_d(j)%stor     !mm = m3/(10.*ha)
         end if
+        rto = Min(1., rto)
+        rto = Max(0., rto)
+        aqu_d(j)%stor = (1. - rto) * aqu_d(j)%stor
+        aqu_d(j)%no3_st = (1. - rto) * aqu_d(j)%no3_st
+        aqu_d(j)%minp = (1. - rto) * aqu_d(j)%minp
+        outflo_om%flo = rto * aqu_d(j)%stor * 10. * aqu_prm(j)%area_ha
+        outflo_om%no3 = rto * aqu_d(j)%no3_st * aqu_prm(j)%area_ha
+        outflo_om%solp = rto * aqu_d(j)%minp * aqu_prm(j)%area_ha
         
       !! gwflow source
       case ("gwf") 
@@ -139,7 +153,7 @@
       pou(ipou)%pod(pod_num)%fin = "y"
       
       !! add to total flow delivered and om withdrawal for the POU
-      poud_met(ipou)%pod(pod_num)%deliv = pou(ipou)%pod(pod_num)%deliv + outflo_om%flo
+      poud_met(ipou)%pod(pod_num)%deliv = poud_met(ipou)%pod(pod_num)%deliv + outflo_om%flo
       poud_met(ipou)%duty_tot%deliv = poud_met(ipou)%duty_tot%deliv + outflo_om%flo
       poud_om(ipou)%pors = poud_om(ipou)%pors + outflo_om
       

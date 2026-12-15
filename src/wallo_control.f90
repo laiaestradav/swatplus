@@ -57,7 +57,8 @@
       end do
       
       !! deliver to POUs and PORs
-      do ipou = 1, db_mx%wallo_pou
+      do ipous = 1, pod(ipod)%pous
+        ipou = pod(ipod)%pou(ipous)%num
         if (pou(ipou)%fin == "y") then
           !! deliver water to POU
           call wallo_pou_deliv (ipou)

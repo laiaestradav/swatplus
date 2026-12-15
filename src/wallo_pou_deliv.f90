@@ -11,6 +11,7 @@
       use constituent_mass_module
       use organic_mineral_mass_module
       use soil_module
+      use output_landscape_module, only: hwb_d
       
       implicit none 
 
@@ -25,7 +26,6 @@
       integer :: id = 0                     !decision table id
       integer :: irdb = 0                   !irrigation farm/district number
       real :: water_avail = 0.      !m3     |water still available for irrigating each hru
-      real :: deliv = 0.            !m3     |total water delivered to irrigation use
       real :: rto = 0.              !ratio  |ratio of delivered vs amount in delivery object
       real :: irr_mm                !mm     |irrigation applied
     
@@ -33,34 +33,18 @@
       iob = pou(ipou)%typ_num
           select case (pou(ipou)%typ)
           !! irrigation transfer - set amount applied and runoff
-          !! irrig(j)%demand,irrig(j)%applied, and irrig(j)%runoff are set in "irr_demand" action
+          !! irrig(j)%demand, irrig(j)%eff, and irrig(j)%frac_surq are set in "irr_demand" action
           case ("irr")
-            deliv = 0.
-            pou(ipou)%demand = 0.
             wallo_avail = poud_om(ipou)%pods
             !! irrigate hru if amount water is available
             do ird = 1, pou(ipou)%irr%hru_num
-                j = pou(ipou)%irr%hru(ird)
-                id = pou(ipou)%irr%dtbl_num(ird)
-                d_tbl => dtbl_lum(id)
-                call conditions (j, id)
-                !! irrig(j)%demand, eff, frac_surq (from decision table) for each hru
-                call actions (j, iob, id)
-                irr_mm = irrig(j)%demand / hru(j)%area_ha / 10.       ! mm = m3 / ha / 10.
-                irrig(j)%applied = irr_mm * irrig(j)%eff * (1. - irrig(j)%frac_surq)
-                irrig(j)%runoff = irr_mm * irrig(j)%eff * irrig(j)%frac_surq
-                pcom(j)%days_irr = 1 
-                pou(ipou)%demand = pou(ipou)%demand + irrig(j)%demand
+              j = pou(ipou)%irr%hru(ird)
+              irr_mm = irrig(j)%demand / hru(j)%area_ha / 10.       ! mm = m3 / ha / 10.
+              irrig(j)%applied = irr_mm * irrig(j)%eff * (1. - irrig(j)%frac_surq)
+              irrig(j)%runoff = irr_mm * irrig(j)%eff * irrig(j)%frac_surq
             
-              !! check if total irrigation demand (m3) is greater than the daily duty (m3)
-              if (pou(ipou)%demand < pou(ipou)%rate_max * 86400.) then
-                  
               !! check if water is available to meet the hru irrigation demand
-              if (irrig(j)%demand < wallo_avail%flo .and. irrig(j)%demand > 1.e-6) then
-                  
-                !! keep sum of amount delivered (m3) for outputting
-                deliv = deliv + irrig(j)%demand
-                
+              if (irrig(j)%demand <= wallo_avail%flo) then
                 !! reset days since last irrigation
                 pcom(j)%days_irr = 1
                
@@ -84,25 +68,39 @@
               
                 !! add irrigation to yearly sum for dtbl conditioning jga6-25
                 hru(j)%irr_yr = hru(j)%irr_yr + irrig(j)%applied
+                
+                hwb_d(j)%irr = irrig(j)%applied
             
                 if (pco%mgtout == "y") then
-                  write (2612, *) j, time%yrc, time%mo, time%day_mo, "WATER ALLO", "IRRIGATE", phubase(j),  &
+                  write (2612, *) j, time%yrc, time%mo, time%day_mo, "WATER_ALLO", " IRRIGATE", phubase(j),  &
                        pcom(j)%plcur(1)%phuacc, soil(j)%sw, pl_mass(j)%tot(1)%m, pl_mass(j)%abg_rsd_tot%m,      &
                        sol_sumno3(j), sol_sumsolp(j), irrig(j)%applied
                 end if
               else 
-                !! zero irrigation data if water is not available
-                irrig(j)%runoff = 0.
-                irrig(j)%applied = 0.
-                irrig(j)%eff = 0.
-                irrig(j)%demand = 0.
+                if (wallo_avail%flo /= 0.) then
+                  !! if some water is available but not enough to satisfy demand
+                  pcom(j)%days_irr = 1
+                  
+                  irr_mm = wallo_avail%flo / hru(j)%area_ha / 10.       ! mm = m3 / ha / 10.
+                  irrig(j)%applied = irr_mm * irrig(j)%eff * (1. - irrig(j)%frac_surq)
+                  irrig(j)%runoff = irr_mm * irrig(j)%eff * irrig(j)%frac_surq
+                  
+                  wallo_avail = 0.
+                  
+                  hru(j)%irr_yr = hru(j)%irr_yr + irrig(j)%applied
+                  hwb_d(j)%irr = irrig(j)%applied
+            
+                  if (pco%mgtout == "y") then
+                    write (2612, *) j, time%yrc, time%mo, time%day_mo, "WATER_ALLO", " IRRIGATE", phubase(j),  &
+                         pcom(j)%plcur(1)%phuacc, soil(j)%sw, pl_mass(j)%tot(1)%m, pl_mass(j)%abg_rsd_tot%m,      &
+                         sol_sumno3(j), sol_sumsolp(j), irrig(j)%applied
+                  end if
+                else
+                  !! zero irrigation data if water is not available
+                  irrig(j)%runoff = 0.
+                  irrig(j)%applied = 0.
+                end if
               end if   !demand < available
-              end if   !total demand < daily duty
-              
-              !! set max rate for the day - convert to m3/s
-              poud_met(ipou)%duty_tot%duty = pou(ipou)%demand
-              poud_met(ipou)%duty_tot%deliv = deliv
-                
             end do     !ird loop
             
             !! divert flow into the channel in sd_channel_control3
