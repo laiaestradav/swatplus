@@ -44,7 +44,7 @@
               irrig(j)%runoff = irr_mm * irrig(j)%eff * irrig(j)%frac_surq
             
               !! check if water is available to meet the hru irrigation demand
-              if (irrig(j)%demand <= wallo_avail%flo) then
+              if (irrig(j)%demand <= wallo_avail%flo .and. irrig(j)%demand > 1.e-6) then
                 !! reset days since last irrigation
                 pcom(j)%days_irr = 1
                
