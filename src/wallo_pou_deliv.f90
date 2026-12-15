@@ -85,7 +85,7 @@
                   irrig(j)%applied = irr_mm * irrig(j)%eff * (1. - irrig(j)%frac_surq)
                   irrig(j)%runoff = irr_mm * irrig(j)%eff * irrig(j)%frac_surq
                   
-                  wallo_avail = 0.
+                  wallo_avail = 0. * wallo_avail
                   
                   hru(j)%irr_yr = hru(j)%irr_yr + irrig(j)%applied
                   hwb_d(j)%irr = irrig(j)%applied
